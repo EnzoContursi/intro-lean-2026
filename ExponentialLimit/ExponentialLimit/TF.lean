@@ -384,63 +384,67 @@ theorem limit_exp_left :
   Tendsto
     (fun h : ℝ => Real.rpow (1+h) (1/h))
     (𝓝[<] 0) (𝓝 (Real.exp 1)) := by
-  -- convergencia da funcao identidade f(h) = h
-  -- restringe a vizinhanca de zero a aproximacao pela esquerda
-  have hi : Tendsto (fun h : ℝ => h) (𝓝[<] 0) (𝓝 0) :=
-    tendsto_id.mono_left nhdsWithin_le_nhds -- lim h→0⁻ h = 0
-  -- propriedade da soma dos limites
-  -- lim (1+h) = lim 1 + lim h = 1+0 = 1
-  have ha : Tendsto (fun h : ℝ => 1+h) (𝓝[<] 0) (𝓝 1) := by
-    simpa using (tendsto_const_nhds (x := (1 : ℝ))).add hi
-  -- mudanca de variavel: t = -h/(1+h)
-  -- demonstra que h → 0⁻ implica t → 0⁺
-  have ht : Tendsto (fun h : ℝ => -h/(1+h)) (𝓝[<] 0) (𝓝[>] 0) := by
-    -- separa a demonstracao em duas condicoes:
-    -- t → 0 e t > 0 eventualmente
-    refine tendsto_nhdsWithin_iff.2 ⟨?_, ?_⟩
-    -- propriedade do limite do quociente
-    -- Pi.div_def: (f/g)(h) = f(h)/g(h)
-    -- neg_zero: -0 = 0; zero_div: 0/1 = 0
-    · simpa only [Pi.div_def, neg_zero, zero_div] using
-        hi.neg.div ha (by norm_num) -- lim -h/(1+h) = -0/1 = 0
-    -- restringe h ao intervalo (-1,0) perto de zero
-    · filter_upwards [Ioo_mem_nhdsLT (show (-1 : ℝ) < 0 by norm_num)] with h hh
-      -- h < 0 → -h > 0; h > -1 → 1+h > 0
-      -- a > 0 ∧ b > 0 → a/b > 0
-      exact div_pos (neg_pos.mpr hh.2) (by linarith [hh.1]) -- -h/(1+h) > 0
-  -- reutiliza o limite pela direita atraves da composicao de limites
-  -- h → 0⁻ ⇒ t → 0⁺ ⇒ (1+t)^(1/t) → e
-  -- aplica o limite do quociente, pois 1+h → 1 e 1 ≠ 0
-  have hc := (limit_exp_right.comp ht).div ha (by norm_num)
-  -- lim h→0⁻ [(1+t)^(1/t)]/(1+h) = e/1
-  simp only [div_one] at hc -- e/1 = e
-  -- congruencia dos limites:
-  -- se f(h) = g(h) eventualmente e f(h) → e, entao g(h) → e
-  apply hc.congr'
-  -- estabelece novamente que -1 < h < 0
-  filter_upwards [Ioo_mem_nhdsLT (show (-1 : ℝ) < 0 by norm_num)] with h hh
-  -- demonstra a positividade da base da potencia
-  have hp : 0 < 1+h := by linarith [hh.1] -- -1 < h → 0 < 1+h
-  -- explicita a igualdade entre as duas funcoes
-  -- [(1+t)^(1/t)]/(1+h) = (1+h)^(1/h)
-  -- sendo t = -h/(1+h)
-  change (1 + -h/(1+h))^(1/(-h/(1+h))) / (1+h) = (1+h)^(1/h)
-  -- simplifica algebricamente a base da potencia
-  -- 1 + (-h)/(1+h) = (1+h-h)/(1+h) = 1/(1+h)
-  rw [show 1 + -h/(1+h) = (1+h)⁻¹ by field_simp [hp.ne'] <;> ring]
-  -- propriedade da potencia com expoente negativo
-  -- (x⁻¹)^y = x^(-y)
-  rw [← Real.rpow_neg_eq_inv_rpow]
-  -- simplifica algebricamente o expoente
-  -- -(1/t) = -((1+h)/(-h)) = (1+h)/h = 1/h+1
-  rw [show -(1/(-h/(1+h))) = 1/h+1 by field_simp [ne_of_lt hh.2, hp.ne'] <;> ring]
-  -- propriedade da soma dos expoentes
-  -- x^(y+1) = x^y * x, para x ≠ 0
-  rw [Real.rpow_add_one hp.ne']
-  -- [(1+h)^(1/h) * (1+h)]/(1+h) = (1+h)^(1/h)
-  -- elimina o denominador: a/b = c ↔ a = c*b, se b ≠ 0
-  -- (1+h)^(1/h)*(1+h) = (1+h)^(1/h)*(1+h)
-  exact (div_eq_iff hp.ne').2 rfl -- reflexividade: x = x
+  -- primeira mudanca de variavel: k = -h
+  have hk : Tendsto (fun h : ℝ => -h)
+      (𝓝[<] 0) (𝓝[>] 0) := by -- h → 0⁻ implica k → 0⁺
+    simpa only [neg_zero] using
+      (tendsto_neg_nhdsLT (a := (0 : ℝ))) -- a negacao inverte o lado da aproximacao
+  have hki : Tendsto (fun k : ℝ => k)
+      (𝓝[>] 0) (𝓝 0) := -- lim k→0⁺ k = 0
+    tendsto_id.mono_left nhdsWithin_le_nhds -- restringe o filtro de partida da funcao identidade
+  have hd : Tendsto (fun k : ℝ => 1-k)
+      (𝓝[>] 0) (𝓝 1) := by -- lim k→0⁺ (1-k) = 1
+    simpa using
+      (tendsto_const_nhds (x := (1 : ℝ))).sub hki -- propriedade do limite da diferenca: 1-0=1
+  -- segunda mudanca de variavel: t = k/(1-k)
+  have htk : Tendsto (fun k : ℝ => k/(1-k))
+      (𝓝[>] 0) (𝓝[>] 0) := by -- k → 0⁺ implica t → 0⁺
+    refine tendsto_nhdsWithin_iff.2 ⟨?_, ?_⟩ -- separa a convergencia para zero da positividade eventual
+    -- goal 1: lim k→0⁺ k/(1-k) = 0
+    · simpa only [Pi.div_def, zero_div] using
+        hki.div hd (by norm_num) -- limite do quociente: 0/1=0, sendo 1≠0
+    -- goal 2: k/(1-k) > 0 eventualmente
+    · filter_upwards
+        [Ioo_mem_nhdsGT (show (0 : ℝ) < 1 by norm_num)]
+        with k hk' -- estabelece que 0 < k < 1 eventualmente
+      exact div_pos hk'.1 (by linarith [hk'.2]) -- k>0 e 1-k>0 implicam k/(1-k)>0
+  -- composicao das mudancas de variavel:
+  -- k = -h e t = k/(1-k) = -h/(1+h)
+  have ht : Tendsto (fun h : ℝ => -h/(1+h))
+      (𝓝[<] 0) (𝓝[>] 0) := by -- h → 0⁻ implica t → 0⁺
+    simpa only [Function.comp_def, sub_neg_eq_add] using
+      htk.comp hk -- compoe as duas convergencias e simplifica 1-(-h)=1+h
+  have ht0 : Tendsto (fun h : ℝ => -h/(1+h))
+      (𝓝[<] 0) (𝓝 0) := -- lim h→0⁻ t = 0
+    ht.mono_right nhdsWithin_le_nhds -- enfraquece o filtro de chegada, retirando a restricao lateral
+  have ha : Tendsto (fun h : ℝ => 1 + -h/(1+h))
+      (𝓝[<] 0) (𝓝 1) := by -- lim h→0⁻ (1+t) = 1
+    simpa only [add_zero] using
+      (tendsto_const_nhds (x := (1 : ℝ))).add ht0 -- propriedade do limite da soma: 1+0=1
+  -- reutiliza o limite pela direita e aplica a propriedade do limite do produto
+  -- lim (1+t)^(1/t) * (1+t) = e * 1
+  have hc := (limit_exp_right.comp ht).mul ha -- compoe o limite pela direita com t e multiplica por ha
+  simp only [mul_one] at hc -- simplifica e*1=e
+  apply hc.congr' -- resta demonstrar a igualdade eventual entre as duas funcoes
+  filter_upwards
+    [Ioo_mem_nhdsLT (show (-1 : ℝ) < 0 by norm_num)]
+    with h hh -- estabelece que -1 < h < 0 eventualmente
+  have hp : 0 < 1+h := by
+    linarith [hh.1] -- -1<h implica 1+h>0
+  -- objetivo: (1+t)^(1/t) * (1+t) = (1+h)^(1/h)
+  change
+    (1 + -h/(1+h))^(1/(-h/(1+h))) *
+    (1 + -h/(1+h)) = (1+h)^(1/h) -- explicita a substituicao t=-h/(1+h)
+  -- simplifica a base: 1+t = 1-h/(1+h) = 1/(1+h)
+  rw [show 1 + -h/(1+h) = (1+h)⁻¹ by
+    field_simp [hp.ne'] <;> ring] -- elimina os denominadores e simplifica a igualdade algebrica
+  rw [← Real.rpow_neg_eq_inv_rpow] -- (x⁻¹)^y = x^(-y)
+  -- simplifica o expoente: -1/t = (1+h)/h = 1/h+1
+  rw [show -(1/(-h/(1+h))) = 1/h+1 by
+    field_simp [ne_of_lt hh.2, hp.ne'] <;> ring] -- utiliza h≠0 e 1+h≠0
+  rw [Real.rpow_add_one hp.ne'] -- x^(y+1) = x^y * x
+  -- objetivo: (1+h)^(1/h) * (1+h) * (1+h)⁻¹ = (1+h)^(1/h)
+  field_simp [hp.ne'] <;> ring -- cancela 1+h com seu inverso e encerra a demonstracao
 
 theorem limit_exp :
   Tendsto
