@@ -165,22 +165,6 @@ lemma floor_tendsto :
       (tendsto_inv_nhdsGT_zero (𝕜 := ℝ))-- comp realiza as composicoes do limite
       -- f(x) = ⌊x⌋, g(h) =  h⁻¹
 
--- pela esquerda: h → 0⁻, n → ∞
-lemma floor_tendsto_left :
-  Tendsto
-    (fun h : ℝ => Nat.floor (1/(-h)))
-    (𝓝[<] 0)  --h → 0⁻
-    atTop := by --n → ∞
-  have hneg : Tendsto (fun h : ℝ => -h) --h → 0⁻ implica em -h → 0⁺
-      (𝓝[<] 0) (𝓝[>] 0) := by
-    simpa only [neg_zero] using -- simplifica pra ter o ^^^
-      (tendsto_neg_nhdsLT (a := (0 : ℝ)))--negacao de identifade troca o lado da aproximacao
-  simpa only [Function.comp_def] using -- usa lemma anterior como composicao
-    floor_tendsto.comp hneg --f(x) = ⌊1/x⌋, g(h) = -h
-    --(f∘g)(h) = f(-h) =  ⌊1/-h⌋
-
-
-
 -- cotas inferior e superior para o teorema do sanduiche
 -- ∀ h ∈ ℝ, 0 < h < 1, seja n = ⌊1/h⌋:
 -- (1 + 1/(n+1))^n ≤ (1+h)^(1/h) ≤ (1+1/n)^(n+1)
